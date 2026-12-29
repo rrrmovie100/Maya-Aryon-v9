@@ -1,0 +1,112 @@
+package com.maya.orionx;
+
+import android.app.*;
+import android.content.Intent;
+import android.os.*;
+import android.speech.*;
+import android.speech.tts.TextToSpeech;
+import java.util.ArrayList;
+import java.util.Locale;
+
+public class VoiceLoopService extends Service implements RecognitionListener {
+    private TextToSpeech tts;
+    private SpeechRecognizer recognizer;
+    private boolean ready, awake;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private String pending;
+
+    @Override
+    public void onCreate() {
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("voice", "Maya Voice", NotificationManager.IMPORTANCE_LOW));
+        startForeground(1, new Notification.Builder(this, "voice").setContentTitle("Maya Orion-X Voice")
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .addAction(new Notification.Action.Builder(null, "বন্ধ করুন", PendingIntent.getService(this, 0,
+                        new Intent(this, VoiceLoopService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)).build())
+                .build());
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) return;
+            tts.setLanguage(new Locale("bn", "BD"));
+            ready = true;
+            tts.setPitch(1.2f);
+            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                public void onStart(String id) { }
+                public void onDone(String id) { again(); }
+                public void onError(String id) { again(); }
+            });
+            if (pending != null) say(pending);
+        });
+    }
+
+    private void say(String text) {
+        android.content.SharedPreferences s = getSharedPreferences("maya", 0);
+        tts.setPitch(s.getFloat("pitch", 1.2f));
+        tts.setSpeechRate(s.getFloat("rate", 1f));
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "maya"); }
+
+    @Override
+    public int onStartCommand(Intent i, int flags, int id) {
+        if (i == null) return START_NOT_STICKY;
+        if ("STOP".equals(i.getAction())) stopSelf();
+        else if ("SPEAK".equals(i.getAction())) {
+            String text = i.getStringExtra("text");
+            main.removeCallbacksAndMessages(null);
+            if (recognizer != null) recognizer.cancel();
+            if (ready) say(text); else pending = text;
+        } else {
+            awake = true;
+            listen();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void listen() {
+        if (!MainActivity.canChat(this)) { stopSelf(); return; }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        if (recognizer != null) recognizer.destroy();
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(this);
+        recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD"));
+    }
+
+    private void again() {
+        main.removeCallbacksAndMessages(null);
+        main.postDelayed(this::listen, 800);
+    }
+
+    @Override
+    public void onResults(Bundle b) {
+        ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        String said = list == null || list.isEmpty() ? "" : list.get(0);
+        String command = said.replaceFirst("(?i)^\\s*(হেই\\s*|hey\\s*)?(মায়া|maya)[,\\s]*", "");
+        boolean called = !command.equals(said);
+        if (!called && !awake) { again(); return; }
+        if (command.trim().isEmpty()) { awake = true; say("জি, বলুন।"); return; }
+        awake = false;
+        MainActivity a = MainActivity.getInstance();
+        if (a != null) a.call("onNativeTranscript", command);
+        again();
+    }
+
+    @Override public void onError(int e) {
+        if (e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) again();
+    }
+    public void onReadyForSpeech(Bundle b) { }
+    public void onBeginningOfSpeech() { }
+    public void onRmsChanged(float f) { }
+    public void onBufferReceived(byte[] b) { }
+    public void onEndOfSpeech() { }
+    public void onPartialResults(Bundle b) { }
+    public void onEvent(int t, Bundle b) { }
+
+    @Override
+    public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        if (recognizer != null) recognizer.destroy();
+        tts.shutdown();
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+}

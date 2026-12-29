@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maya Orion-X</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="bg" viewBox="0 0 474 711" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="../avatar/maya_bg.jpg" width="474" height="711"/><path d="M90 185 H150 L170 160 H230 L250 140" style="animation-delay:-0.00s"/><path d="M100 140 H185 L200 122 H255" style="animation-delay:-0.37s"/><path d="M150 325 H205 L225 300 H290 V215" style="animation-delay:-0.74s"/><path d="M215 410 L235 385 H300 L330 355 H365" style="animation-delay:-1.11s"/><path d="M195 430 H260 L290 400 H350 V330" style="animation-delay:-1.48s"/><path d="M300 90 L345 120 V165 L400 195 V250" style="animation-delay:-1.85s"/><path d="M260 45 H350 L420 120" style="animation-delay:-2.22s"/><path d="M205 480 L235 540 V640 L215 700" style="animation-delay:-2.59s"/><path d="M270 460 V520 L300 570 V705" style="animation-delay:-2.96s"/><path d="M325 440 V490 L370 550 L440 600" style="animation-delay:-3.33s"/><path d="M345 470 L360 540 L410 580 V700" style="animation-delay:-3.70s"/></svg>
+
+<div class="hud">
+  <div class="core"><i></i><i></i><i></i><img src="../avatar/maya_korean_hud.png" alt="Maya Orion-X" class="avatar"></div>
+  <div id="clock"></div>
+  <div id="hudState" class="badge">idle</div>
+  <div class="bars"><span></span><span></span><span></span><span></span></div>
+  <div class="config">
+    <select id="providerSelect"><option value="groq">Groq</option><option value="gemini">Gemini API</option><option value="claude">Claude</option><option value="openai">OpenAI (Model ID লিখুন)</option></select>
+    <input id="modelInput" value="openai/gpt-oss-120b" placeholder="Model ID">
+    <input id="apiKeyInput" type="password" placeholder="API Key (লোকাল সেশনে)">
+  </div>
+  <div class="controls">
+    <button id="listenBtn">হেই মায়া / ভয়েস</button><button id="overlayBtn">ভাসমান HUD</button><button id="accBtn">Accessibility</button>
+  </div>
+  <input id="cmdInput" placeholder="কমান্ড লিখুন (যেমন: YouTube খোলো)">
+  <button id="sendBtn">চালান</button>
+  <div id="lockBox" class="config"><small>ফ্রি ভার্সন: প্রতিদিন ১০ মিনিট চ্যাট ও ভয়েস</small>
+    <input id="password" type="password" placeholder="পাসওয়ার্ড"><button id="unlockBtn">আনলক</button></div>
+  <details><summary>সেটিংস</summary><div class="config">
+    <button id="permBtn">কল ও কন্টাক্ট অনুমতি</button>
+    <label>কণ্ঠের সুর <input id="pitch" type="range" min="0.8" max="1.6" step="0.1" value="1.2"></label>
+    <label>কথার গতি <input id="rate" type="range" min="0.6" max="1.5" step="0.1" value="1"></label>
+    <label><input id="readNotif" type="checkbox"> নোটিফিকেশন পড়ে শোনাও</label>
+    <button id="notifBtn">নোটিফিকেশন অনুমতি</button>
+  </div></details>
+  <details><summary>কনটেন্ট স্টুডিও</summary><div class="config">
+    <textarea id="topic" placeholder="ভিডিওর বিষয়, অথবা অ্যানালিটিক্সের সংখ্যা"></textarea>
+    <button id="seoBtn">SEO: টাইটেল, বিবরণ, ট্যাগ</button>
+    <button id="statBtn">অ্যানালিটিক্স বিশ্লেষণ</button>
+    <select id="target"><option value="com.google.android.youtube">YouTube</option><option value="com.instagram.android">Instagram</option><option value="com.facebook.katana">Facebook</option></select>
+    <button id="pickBtn">ভিডিও বাছুন</button>
+    <input id="from" type="number" placeholder="শুরু (সেকেন্ড)"><input id="to" type="number" placeholder="শেষ (সেকেন্ড)">
+    <button id="trimBtn">ট্রিম</button><button id="muteBtn">ট্রিম ও মিউট</button>
+    <input id="overlayText" placeholder="ভিডিওর উপর লেখা">
+    <label><input id="reel" type="checkbox"> রিল (9:16)</label><label><input id="gray" type="checkbox"> সাদা-কালো ইফেক্ট</label>
+    <button id="musicBtn">মিউজিক বাছুন</button><button id="autoBtn">অটো রিল (প্রথম ৩০ সেকেন্ড)</button>
+    <input id="ytClient" placeholder="OAuth Client ID"><input id="ytSecret" type="password" placeholder="Client secret">
+    <input id="ytRefresh" type="password" placeholder="Refresh token"><input id="when" type="datetime-local">
+    <select id="privacy"><option value="private">Private</option><option value="public">Public</option></select>
+    <button id="planBtn">সময় ধরে YouTube পোস্ট</button>
+    <button id="shareBtn">অ্যাপে শেয়ার</button>
+    <input id="title" placeholder="ভিডিওর টাইটেল"><textarea id="desc" placeholder="বিবরণ"></textarea>
+    <input id="ytToken" type="password" placeholder="YouTube OAuth access token">
+    <button id="ytBtn">YouTube-এ আপলোড (Private)</button>
+    <input id="fbPage" placeholder="Facebook Page ID"><input id="fbToken" type="password" placeholder="Facebook Page access token">
+    <button id="fbBtn">Facebook পেজে আপলোড</button>
+    <input id="ytKey" type="password" placeholder="YouTube API key"><input id="channel" placeholder="Channel ID (UC…)">
+    <button id="channelBtn">চ্যানেলের তথ্য আনুন</button>
+    <button id="visionBtn">ছবি দেখে বলো (Gemini)</button>
+  </div></details>
+  <details><summary>দৈনিক মিশন</summary><div class="config">
+    <input id="missionTime" type="time"><input id="missionText" placeholder="যেমন: রিল আপলোড">
+    <button id="missionBtn">রিমাইন্ডার সেট</button>
+  </div></details>
+  <pre id="logView">প্রস্তুত।</pre>
+  <small>নির্মাতা: md shovo Prodhan</small>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+name: Build Maya Orion-X APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Assemble project
+        run: |
+          mkdir -p app/src/main/assets/web app/src/main/assets/avatar app/src/main/res/xml
+          cp -r web/* app/src/main/assets/web/
+          cp assets/avatar/* app/src/main/assets/avatar/
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp assets/avatar/maya_korean_hud.png app/src/main/res/drawable-nodpi/maya_icon.png
+          cp memory.json app/src/main/assets/
+          echo "include ':app'" > settings.gradle
+          cat > app/build.gradle <<'EOF'
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.maya.orionx'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.maya.orionx'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0.0'
+              }
+          }
+          dependencies {
+              implementation 'androidx.media3:media3-transformer:1.4.1'
+              implementation 'androidx.media3:media3-effect:1.4.1'
+              implementation 'androidx.media3:media3-common:1.4.1'
+              implementation 'androidx.work:work-runtime:2.9.1'
+          }
+          EOF
+          echo 'android.useAndroidX=true' > gradle.properties
+          echo '<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android" android:accessibilityEventTypes="typeWindowStateChanged" android:accessibilityFeedbackType="feedbackGeneric" android:canRetrieveWindowContent="true"/>' > app/src/main/res/xml/accessibility_config.xml
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: maya-orion-x-debug-apk, path: app/build/outputs/apk/debug/*.apk }
