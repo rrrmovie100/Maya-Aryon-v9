@@ -120,6 +120,38 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public String readScreen() {
+            MayaAccessibilityService acc = MayaAccessibilityService.getInstance();
+            return acc == null || !unlocked(MainActivity.this) ? "" : acc.readScreen();
+        }
+        @JavascriptInterface public void device(String what) {
+            if (locked()) return;
+            try {
+                if (what.startsWith("torch")) {
+                    android.hardware.camera2.CameraManager c = getSystemService(android.hardware.camera2.CameraManager.class);
+                    c.setTorchMode(c.getCameraIdList()[0], what.equals("torchOn"));
+                } else {
+                    getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                            what.equals("volumeUp") ? 1 : -1, android.media.AudioManager.FLAG_SHOW_UI);
+                }
+            } catch (Exception e) { call("onStatus", "করা যায়নি"); }
+        }
+        @JavascriptInterface public void toggleVoice() {
+            if (VoiceLoopService.running) {
+                stopService(new Intent(MainActivity.this, VoiceLoopService.class));
+                call("onStatus", "ভয়েস বন্ধ।");
+            } else {
+                voice("LISTEN", null);
+                call("onStatus", "ভয়েস চালু।");
+            }
+        }
+        @JavascriptInterface public void setLanguage(String tag) {
+            getSharedPreferences("maya", 0).edit().putString("lang", tag).putInt("voice", -1).apply();
+        }
+        @JavascriptInterface public void nextVoice() {
+            android.content.SharedPreferences p = getSharedPreferences("maya", 0);
+            p.edit().putInt("voice", p.getInt("voice", -1) + 1).apply();
+        }
         @JavascriptInterface public void openUrl(String url) {
             if (locked() || !url.startsWith("https://")) return;
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

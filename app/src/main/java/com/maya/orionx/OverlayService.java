@@ -81,8 +81,13 @@ public class OverlayService extends Service {
                     .setPositiveButton("হ্যাঁ, চালান", (x, w) -> main.postDelayed(() -> {
                         MayaAccessibilityService acc = MayaAccessibilityService.getInstance();
                         if (acc != null) acc.execute(step);
+                        MainActivity a = MainActivity.getInstance();
+                        if (a != null) a.call("onConfirm", "yes");
                     }, 500))
-                    .setNegativeButton("বাতিল", null)
+                    .setNegativeButton("বাতিল", (x, w) -> {
+                        MainActivity a = MainActivity.getInstance();
+                        if (a != null) a.call("onConfirm", "no");
+                    })
                     .create();
             d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
             d.show();

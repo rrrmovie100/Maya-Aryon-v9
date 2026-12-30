@@ -92,6 +92,21 @@ public class MayaAccessibilityService extends AccessibilityService {
         return null;
     }
 
+    String readScreen() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || getPackageName().contentEquals(root.getPackageName())) return "";
+        StringBuilder out = new StringBuilder("App: " + root.getPackageName() + "\n");
+        collect(root, out);
+        return out.toString();
+    }
+
+    private void collect(AccessibilityNodeInfo n, StringBuilder out) {
+        if (n == null || n.isPassword() || out.length() > 3000) return;
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        if (t != null && n.isVisibleToUser() && t.length() < 120) out.append(t).append('\n');
+        for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out);
+    }
+
     private boolean scroll(AccessibilityNodeInfo n) {
         if (n == null) return false;
         if (n.isScrollable()) return n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);

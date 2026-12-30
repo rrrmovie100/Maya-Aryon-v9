@@ -9,14 +9,16 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 public class VoiceLoopService extends Service implements RecognitionListener {
+    static boolean running;
     private TextToSpeech tts;
     private SpeechRecognizer recognizer;
-    private boolean ready, awake;
+    private boolean ready, awake; private long until;
     private final Handler main = new Handler(Looper.getMainLooper());
     private String pending;
 
     @Override
     public void onCreate() {
+        running = true;
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel("voice", "Maya Voice", NotificationManager.IMPORTANCE_LOW));
         startForeground(1, new Notification.Builder(this, "voice").setContentTitle("Maya Orion-X Voice")
@@ -42,6 +44,18 @@ public class VoiceLoopService extends Service implements RecognitionListener {
         android.content.SharedPreferences s = getSharedPreferences("maya", 0);
         tts.setPitch(s.getFloat("pitch", 1.2f));
         tts.setSpeechRate(s.getFloat("rate", 1f));
+        Locale locale = Locale.forLanguageTag(s.getString("lang", "bn-BD"));
+        tts.setLanguage(locale);
+        try {
+            java.util.List<String> names = new ArrayList<>();
+            for (android.speech.tts.Voice x : tts.getVoices())
+                if (x.getLocale().getLanguage().equals(locale.getLanguage())) names.add(x.getName());
+            java.util.Collections.sort(names);
+            int pick = s.getInt("voice", -1);
+            if (pick >= 0 && !names.isEmpty())
+                for (android.speech.tts.Voice x : tts.getVoices())
+                    if (x.getName().equals(names.get(pick % names.size()))) tts.setVoice(x);
+        } catch (Exception ignored) { }
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "maya"); }
 
     @Override
@@ -54,7 +68,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
             if (recognizer != null) recognizer.cancel();
             if (ready) say(text); else pending = text;
         } else {
-            awake = true;
+            awake = true; until = System.currentTimeMillis() + 60000;
             listen();
         }
         return START_NOT_STICKY;
@@ -68,7 +82,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
         recognizer.setRecognitionListener(this);
         recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, getSharedPreferences("maya", 0).getString("lang", "bn-BD"))
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, getSharedPreferences("maya", 0).getBoolean("offline", false)));
     }
 
@@ -81,11 +95,11 @@ public class VoiceLoopService extends Service implements RecognitionListener {
     public void onResults(Bundle b) {
         ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         String said = list == null || list.isEmpty() ? "" : list.get(0);
-        String command = said.replaceFirst("(?i)^\\s*(হেই\\s*|hey\\s*)?(মায়া|maya)[,\\s]*", "");
+        String command = said.replaceFirst("(?i)^\\s*(হেই\\s*|hey\\s*)?(মায়া|maya|माया|مايا|マヤ|玛雅|Майя|майя)[,\\s]*", "");
         boolean called = !command.equals(said);
-        if (!called && !awake) { again(); return; }
-        if (command.trim().isEmpty()) { awake = true; say("জি, বলুন।"); return; }
-        awake = false;
+        if (!called && System.currentTimeMillis() > until) { again(); return; }
+        if (command.trim().isEmpty()) { awake = true; until = System.currentTimeMillis() + 60000; say("জি, বলুন।"); return; }
+        awake = true; until = System.currentTimeMillis() + 60000;
         MainActivity a = MainActivity.getInstance();
         if (a != null) a.call("onNativeTranscript", command);
         again();
@@ -104,6 +118,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
 
     @Override
     public void onDestroy() {
+        running = false;
         main.removeCallbacksAndMessages(null);
         if (recognizer != null) recognizer.destroy();
         tts.shutdown();
