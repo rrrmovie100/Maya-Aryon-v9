@@ -18,6 +18,10 @@
     <input id="apiKeyInput" type="password" placeholder="API Key (লোকাল সেশনে)">
   </div>
   <input id="baseUrl" placeholder="অন্য API হলে: https://…/v1/chat/completions">
+  <button id="loadModels">মডেল তালিকা আনুন</button>
+  <label>ছোট মডেল (সাধারণ কমান্ড) <select id="smallSelect"></select></label>
+  <label>বড় মডেল (লেখা ও এজেন্ট) <select id="bigSelect"></select></label>
+  <input id="bigModelInput" type="hidden">
   <button id="addKey">API যোগ করে পরীক্ষা করুন</button><div id="keyState">⚪ পরীক্ষা হয়নি</div>
   <div class="controls">
     <button id="listenBtn">হেই মায়া / ভয়েস</button><button id="overlayBtn">ভাসমান HUD</button><button id="accBtn">Accessibility</button>

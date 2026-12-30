@@ -31,8 +31,33 @@ public class MainActivity extends Activity {
 
     private boolean locked() {
         if (unlocked(this)) return false;
-        call("onStatus", "এই ফিচারের জন্য পাসওয়ার্ড দিন।");
+        notice("এই ফিচারের জন্য পাসওয়ার্ড দিন।");
         return true;
+    }
+
+    // Settings pages hide the log, so also show a toast.
+    private void notice(String text) {
+        call("onStatus", text);
+        runOnUiThread(() -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show());
+    }
+
+    private void appSettings() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request != 102 || results.length == 0) return;
+        for (int r : results) {
+            if (r != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                // After repeated denial Android shows no dialog, so send the user to App info.
+                notice("অনুমতি মেলেনি। Permissions-এ গিয়ে চালু করুন।");
+                appSettings();
+                return;
+            }
+        }
+        notice("কল ও কন্টাক্ট অনুমতি চালু আছে।");
     }
 
     private String number(String name) {
@@ -186,14 +211,13 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return false; }
         }
         @JavascriptInterface public void askPermissions() {
-            if (!locked()) requestPermissions(new String[]{"android.permission.CALL_PHONE",
+            requestPermissions(new String[]{"android.permission.CALL_PHONE",
                     "android.permission.ANSWER_PHONE_CALLS", "android.permission.READ_CONTACTS"}, 102);
         }
         @JavascriptInterface public void configure(float pitch, float rate, boolean read) {
             getSharedPreferences("maya", 0).edit().putFloat("pitch", pitch).putFloat("rate", rate).putBoolean("read", read).apply();
         }
         @JavascriptInterface public void openNotificationAccess() {
-            if (locked()) return;
             startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         }
         @JavascriptInterface public void pickVideo() {
@@ -271,7 +295,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void startListening() { voice("LISTEN", null); }
         @JavascriptInterface public void speak(String text) { voice("SPEAK", text); }
         @JavascriptInterface public void openAccessibilitySettings() {
-            if (locked()) return;
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         }
         @JavascriptInterface public void setHudState(String s) {
@@ -280,11 +303,11 @@ public class MainActivity extends Activity {
             if (os != null) os.setState(s);
         }
         @JavascriptInterface public void toggleOverlay() {
-            if (locked()) return;
             Intent i = new Intent(MainActivity.this, OverlayService.class);
             if (!Settings.canDrawOverlays(MainActivity.this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-            } else if (OverlayService.getInstance() != null) stopService(i);
+            } else if (locked()) return;
+            else if (OverlayService.getInstance() != null) stopService(i);
             else startForegroundService(i);
         }
         @JavascriptInterface public boolean executeStep(String json) {
