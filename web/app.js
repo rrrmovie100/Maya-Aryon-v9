@@ -34,7 +34,7 @@ async function askBrain(transcript) {
   }
 
   const prompt = 'You are Maya Orion-X, created by md shovo Prodhan. Speak warm, sweet Bangla. For open_app put the app name in text. Be honest about what you cannot do. Return ONLY JSON: {"reply":"short Bangla status","steps":[{"action":"open_app|click_text|type|scroll|back|home|call|answer","package":"","text":""}]}';
-  const user = `Reply language (overrides any other): ${LANGS[lang][1]}\nStyle: ${STYLES[$("style").value]}\nMemory: ${JSON.stringify(state.memory)}\nCommand: ${transcript}`;
+  const user = `Recent talk (context only): ${JSON.stringify(talk.slice(-8))}\nReply language (overrides any other): ${LANGS[lang][1]}\nStyle: ${STYLES[$("style").value]}\nMemory: ${JSON.stringify(state.memory)}\nCommand: ${transcript}`;
   if (provider === "claude") {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -88,6 +88,9 @@ async function runLoop(transcript) {
   bridge?.setHudState("thinking");
   try {
     const plan = await askBrain(transcript);
+    talk.push({ user: transcript.slice(0, 300), maya: String(plan.reply || "").slice(0, 300) });
+    talk = talk.slice(-100);
+    localStorage.setItem("talk", JSON.stringify(talk));
     if (plan.reply) { log(plan.reply); say(plan.reply); }
     for (const step of plan.steps || []) {
       // Native code decides which steps need confirmation.
@@ -166,7 +169,7 @@ window.onImage = async (data) => {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent($("modelInput").value)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": $("apiKeyInput").value.trim() },
-      body: JSON.stringify({ contents: [{ parts: [{ text: "ছবিতে কী আছে বাংলায় বলো।" }, { inline_data: { mime_type: "image/jpeg", data } }] }] })
+      body: JSON.stringify({ contents: [{ parts: [{ text: imageTask }, { inline_data: { mime_type: "image/jpeg", data } }] }] })
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error?.message);
@@ -264,7 +267,7 @@ $("cssReset").onclick = () => { $("css").value = ""; localStorage.removeItem("se
 $("ttsBtn").onclick = () => bridge?.openScreen("com.android.settings.TTS_SETTINGS");
 $("batteryBtn").onclick = () => bridge?.openScreen("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS");
 $("memoryBtn").onclick = () => log(Object.values(state.memory.learned).join("\n") || "কিছু মনে রাখা নেই।");
-$("forgetBtn").onclick = () => { state.memory.learned = {}; localStorage.removeItem("learned"); log("সব ভুলে গেছি।"); };
+$("forgetBtn").onclick = () => { state.memory.learned = {}; localStorage.removeItem("learned"); talk = []; localStorage.removeItem("talk"); log("সব ভুলে গেছি।"); };
 
 const ENDPOINTS = {
   groq: "https://api.groq.com/openai/v1/chat/completions",
@@ -359,3 +362,10 @@ const ICONS = ["🧠", "🎙️", "🌐", "🔐", "💾", "🎨", "🎬", "⏰",
 [...menu.children].forEach((b, i) => { b.dataset.icon = ICONS[i] || "⚙️"; });
 $("listenBtn").textContent = "🎤";
 $("listenBtn").setAttribute("aria-label", "ভয়েস চালু বা বন্ধ");
+
+var talk = JSON.parse(localStorage.getItem("talk") || "[]");
+var imageTask = "ছবিতে কী আছে বাংলায় বলো।";
+const ocr = make("button", { textContent: "ছবির লেখা পড়ো (Gemini)" });
+$("visionBtn").after(ocr);
+$("visionBtn").onclick = () => { imageTask = "ছবিতে কী আছে বাংলায় বলো।"; bridge?.pickImage(); };
+ocr.onclick = () => { imageTask = "ছবিতে যে লেখা আছে তা হুবহু পড়ে দাও।"; bridge?.pickImage(); };
