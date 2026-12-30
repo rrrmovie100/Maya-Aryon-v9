@@ -12,7 +12,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
     static boolean running;
     private TextToSpeech tts;
     private SpeechRecognizer recognizer;
-    private boolean ready, awake; private long until;
+    private boolean ready, awake; private long until; private boolean loop;
     private final Handler main = new Handler(Looper.getMainLooper());
     private String pending;
 
@@ -69,7 +69,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
             if (ready) say(text); else pending = text;
         } else {
             awake = true; until = System.currentTimeMillis() + 60000;
-            listen();
+            loop = true; listen();
         }
         return START_NOT_STICKY;
     }
@@ -86,7 +86,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, getSharedPreferences("maya", 0).getBoolean("offline", false)));
     }
 
-    private void again() {
+    private void again() { if (!loop) return;
         main.removeCallbacksAndMessages(null);
         main.postDelayed(this::listen, 300);
     }
