@@ -68,12 +68,13 @@ public class VoiceLoopService extends Service implements RecognitionListener {
         recognizer.setRecognitionListener(this);
         recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD"));
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, getSharedPreferences("maya", 0).getBoolean("offline", false)));
     }
 
     private void again() {
         main.removeCallbacksAndMessages(null);
-        main.postDelayed(this::listen, 800);
+        main.postDelayed(this::listen, 300);
     }
 
     @Override

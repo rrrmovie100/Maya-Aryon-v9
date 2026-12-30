@@ -120,6 +120,25 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public void openUrl(String url) {
+            if (locked() || !url.startsWith("https://")) return;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { call("onStatus", "খোলা যায়নি"); }
+        }
+        @JavascriptInterface public void setOffline(boolean on) {
+            getSharedPreferences("maya", 0).edit().putBoolean("offline", on).apply();
+        }
+        @JavascriptInterface public void quiet(boolean stop) {
+            stopService(new Intent(MainActivity.this, VoiceLoopService.class));
+            if (!stop) voice("LISTEN", null);
+        }
+        @JavascriptInterface public void openScreen(String action) {
+            try { startActivity(new Intent(action)); }
+            catch (Exception e) { call("onStatus", "এই ফোনে পর্দাটি খোলা যায়নি"); }
+        }
+        @JavascriptInterface public String getNotifications() {
+            return unlocked(MainActivity.this) ? String.join("। ", MayaNotificationListener.recent) : "";
+        }
         @JavascriptInterface public void progress(String text) {
             OverlayService os = OverlayService.getInstance();
             if (os != null) os.show(text);

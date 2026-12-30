@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech;
 import java.util.Locale;
 
 public class MayaNotificationListener extends NotificationListenerService {
+    static final java.util.List<String> recent = new java.util.concurrent.CopyOnWriteArrayList<>();
     private TextToSpeech tts;
 
     @Override
@@ -18,11 +19,14 @@ public class MayaNotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification n) {
         if (!MainActivity.unlocked(this)) return;
-        if (!getSharedPreferences("maya", 0).getBoolean("read", false)) return;
         if (n.isOngoing() || n.getPackageName().equals(getPackageName())) return;
         // Only the title is read, so message bodies and codes stay private.
         CharSequence title = n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
-        if (title != null) tts.speak("নতুন নোটিফিকেশন: " + title, TextToSpeech.QUEUE_ADD, null, "n");
+        if (title == null) return;
+        recent.add(0, title.toString());
+        if (recent.size() > 5) recent.remove(5);
+        if (getSharedPreferences("maya", 0).getBoolean("read", false))
+            tts.speak("নতুন নোটিফিকেশন: " + title, TextToSpeech.QUEUE_ADD, null, "n");
     }
 
     @Override

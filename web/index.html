@@ -13,10 +13,12 @@
   <div id="hudState" class="badge">idle</div>
   <div class="bars"><span></span><span></span><span></span><span></span></div>
   <div class="config">
-    <select id="providerSelect"><option value="groq">Groq</option><option value="gemini">Gemini API</option><option value="claude">Claude</option><option value="openai">OpenAI (Model ID লিখুন)</option></select>
+    <select id="providerSelect"><option value="groq">Groq</option><option value="gemini">Gemini API</option><option value="claude">Claude</option><option value="openai">OpenAI (Model ID লিখুন)</option><option value="openrouter">OpenRouter</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="together">Together</option><option value="custom">অন্য (OpenAI-ধাঁচের)</option></select>
     <input id="modelInput" value="openai/gpt-oss-120b" placeholder="Model ID">
     <input id="apiKeyInput" type="password" placeholder="API Key (লোকাল সেশনে)">
   </div>
+  <input id="baseUrl" placeholder="অন্য API হলে: https://…/v1/chat/completions">
+  <button id="addKey">API যোগ করে পরীক্ষা করুন</button><div id="keyState">⚪ পরীক্ষা হয়নি</div>
   <div class="controls">
     <button id="listenBtn">হেই মায়া / ভয়েস</button><button id="overlayBtn">ভাসমান HUD</button><button id="accBtn">Accessibility</button>
   </div>
@@ -26,6 +28,14 @@
     <input id="password" type="password" placeholder="পাসওয়ার্ড"><button id="unlockBtn">আনলক</button></div>
   <details><summary>সেটিংস</summary><div class="config">
     <button id="permBtn">কল ও কন্টাক্ট অনুমতি</button>
+    <label>কথার ভঙ্গি <select id="style"><option value="sweet">মিষ্টি</option><option value="romantic">রোমান্টিক</option><option value="plain">সাধারণ</option></select></label>
+    <button id="ttsBtn">ভয়েস ইঞ্জিন ও নারী কণ্ঠ বাছুন</button>
+    <button id="batteryBtn">ব্যাটারি সীমা বন্ধ করুন</button>
+    <button id="memoryBtn">কী কী মনে আছে</button><button id="forgetBtn">সব স্মৃতি মুছুন</button>
+    <label>ইন্টারফেস বদলান (CSS)</label><textarea id="css" placeholder=".hud { background: #300 }"></textarea><button id="cssReset">আগের ডিজাইন</button>
+    <label><input id="offline" type="checkbox"> অফলাইন ভয়েস (ফোনে বাংলা প্যাক থাকলে)</label>
+    <label>আমার স্কিল (প্রতি লাইনে একটি)</label><textarea id="mySkills" placeholder="শুভ সকাল = ইউটিউব খোলো; স্ক্রল করো"></textarea>
+    <b>স্কিল তালিকা</b><ol id="skills"></ol>
     <label>কণ্ঠের সুর <input id="pitch" type="range" min="0.8" max="1.6" step="0.1" value="1.2"></label>
     <label>কথার গতি <input id="rate" type="range" min="0.6" max="1.5" step="0.1" value="1"></label>
     <label><input id="readNotif" type="checkbox"> নোটিফিকেশন পড়ে শোনাও</label>
@@ -63,6 +73,7 @@
   <pre id="logView">প্রস্তুত।</pre>
   <small>নির্মাতা: md shovo Prodhan</small>
 </div>
+<style id="userCss"></style>
 <script src="app.js"></script>
 </body>
 </html>

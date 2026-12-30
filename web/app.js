@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const bridge = window.MayaBridge;
+let muted = false;
+const say = (text) => { if (!muted) bridge?.speak(text); };
 const state = { memory: bridge ? JSON.parse(bridge.getMemory()) : { learned: {} } };
 
 state.memory.learned = JSON.parse(localStorage.getItem("learned") || "{}");
@@ -17,7 +19,8 @@ async function askBrain(transcript) {
   const model = $("modelInput").value.trim();
   const apiKey = $("apiKeyInput").value.trim();
 
-  if (!apiKey) {
+  const quick = transcript.trim().split(/\s+/).length <= 3 && /(ওপেন|খোল|হোম|ব্যাক|স্ক্রল|ফোন ধরো|কে ফোন|কে কল|^open )/i.test(transcript);
+  if (!apiKey || quick) {
     const app = transcript.match(/^(?:open\s+(.+)|(.+?)\s+(?:ওপেন\s*কর\S*|খোল\S*))$/i);
     const name = app && (app[1] || app[2]).replace(/ইউটিউব/, "YouTube").replace(/ইনস্টাগ্রাম/, "Instagram").replace(/হোয়াটসঅ্যাপ/, "WhatsApp");
     const nav = /হোম|home/i.test(transcript) ? "home" : /পেছনে|পিছনে|back/i.test(transcript) ? "back" : /স্ক্রল|scroll/i.test(transcript) ? "scroll" : null;
@@ -31,7 +34,7 @@ async function askBrain(transcript) {
   }
 
   const prompt = 'You are Maya Orion-X, created by md shovo Prodhan. Speak warm, sweet Bangla. For open_app put the app name in text. Be honest about what you cannot do. Return ONLY JSON: {"reply":"short Bangla status","steps":[{"action":"open_app|click_text|type|scroll|back|home|call|answer","package":"","text":""}]}';
-  const user = `Memory: ${JSON.stringify(state.memory)}\nCommand: ${transcript}`;
+  const user = `Style: ${STYLES[$("style").value]}\nMemory: ${JSON.stringify(state.memory)}\nCommand: ${transcript}`;
   if (provider === "claude") {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -45,13 +48,13 @@ async function askBrain(transcript) {
   const gemini = provider === "gemini";
   const url = gemini
     ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
-    : `https://api.${provider === "openai" ? "openai.com" : "groq.com/openai"}/v1/chat/completions`;
+    : (provider === "custom" ? $("baseUrl").value.trim() : ENDPOINTS[provider]);
   const headers = { "Content-Type": "application/json" };
   if (gemini) headers["x-goog-api-key"] = apiKey;
   else headers.Authorization = `Bearer ${apiKey}`;
   const body = gemini
     ? { contents: [{ parts: [{ text: `${prompt}\n${user}` }] }] }
-    : { model, response_format: { type: "json_object" },
+    : { model, ...(model.includes("gpt-oss") && { reasoning_effort: "low" }), response_format: { type: "json_object" },
         messages: [{ role: "system", content: prompt }, { role: "user", content: user }] };
 
   const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
@@ -62,28 +65,39 @@ async function askBrain(transcript) {
 }
 
 async function runLoop(transcript) {
+  // A custom skill expands to its commands. Skills do not call other skills.
+  const mine = $("mySkills").value.split("\n").map((l) => l.split("=")).find((p) => p[1] && p[0].trim() === transcript.trim());
+  if (mine) {
+    for (const command of mine[1].split(";")) {
+      if ($("mySkills").value.split("\n").some((l) => l.split("=")[0].trim() === command.trim())) continue;
+      await runLoop(command.trim());
+      await new Promise((done) => setTimeout(done, 2500));
+    }
+    return;
+  }
   if (!transcript.trim()) return;
   const note = transcript.match(/^মনে\s*রাখ\S*\s+(.+)/);
   if (note) {
     state.memory.learned[Date.now()] = note[1];
     localStorage.setItem("learned", JSON.stringify(state.memory.learned));
-    bridge?.speak("মনে রাখলাম।");
+    say("মনে রাখলাম।");
     return;
   }
   if (bridge && !bridge.canChat()) return log("আজকের ফ্রি ১০ মিনিট শেষ।");
+  if (instant(transcript)) return;
   bridge?.setHudState("thinking");
   try {
     const plan = await askBrain(transcript);
-    if (plan.reply) { log(plan.reply); bridge?.speak(plan.reply); }
+    if (plan.reply) { log(plan.reply); say(plan.reply); }
     for (const step of plan.steps || []) {
       // Native code decides which steps need confirmation.
       if (!bridge?.executeStep(JSON.stringify(step))) { log(`অনুমতি বা সেটআপ প্রয়োজন: ${step.action}`); break; }
       log(`চলছে: ${step.action} ${step.text || ""}`);
-      await new Promise((done) => setTimeout(done, 1500));
+      await new Promise((done) => setTimeout(done, 900));
     }
   } catch (err) {
     log(`ত্রুটি: ${err.message}`);
-    bridge?.speak("API বা নেটওয়ার্কে সমস্যা হয়েছে।");
+    say("API বা নেটওয়ার্কে সমস্যা হয়েছে।");
   } finally {
     bridge?.setHudState("idle");
   }
@@ -98,13 +112,13 @@ $("accBtn").onclick = () => bridge?.openAccessibilitySettings();
 $("sendBtn").onclick = () => runLoop($("cmdInput").value);
 
 // Settings are kept on this phone.
-for (const id of ["providerSelect", "modelInput", "apiKeyInput", "pitch", "rate", "readNotif", "ytKey", "channel", "fbPage"]) {
+for (const id of ["providerSelect", "modelInput", "apiKeyInput", "pitch", "rate", "readNotif", "ytKey", "channel", "fbPage", "style", "css", "baseUrl", "offline", "mySkills"]) {
   const el = $(id), key = "set_" + id, prop = el.type === "checkbox" ? "checked" : "value";
   const saved = localStorage.getItem(key);
   if (saved !== null) el[prop] = prop === "checked" ? saved === "true" : saved;
   el.addEventListener("change", () => { localStorage.setItem(key, el[prop]); applyVoice(); });
 }
-function applyVoice() { bridge?.configure(Number($("pitch").value), Number($("rate").value), $("readNotif").checked); }
+function applyVoice() { bridge?.setOffline($("offline").checked); bridge?.configure(Number($("pitch").value), Number($("rate").value), $("readNotif").checked); }
 applyVoice();
 
 let lastContent = "";
@@ -158,7 +172,7 @@ window.onImage = async (data) => {
     if (!res.ok) throw new Error(d.error?.message);
     const answer = d.candidates[0].content.parts[0].text;
     log(answer);
-    bridge?.speak(answer);
+    say(answer);
   } catch (err) { log(`ত্রুটি: ${err.message}`); }
 };
 
@@ -181,3 +195,71 @@ $("planBtn").onclick = () => {
 };
 
 setInterval(() => { $("clock").textContent = new Date().toLocaleString("bn-BD"); }, 1000);
+
+const STYLES = {
+  sweet: "মিষ্টি, আদুরে ও যত্নশীল ভাষায় খুব ছোট করে উত্তর দাও।",
+  romantic: "নরম, রোমান্টিক ও স্নেহভরা ভঙ্গিতে খুব ছোট করে উত্তর দাও। শালীন থাকো।",
+  plain: "সহজ ও সংক্ষিপ্ত ভাষায় উত্তর দাও।"
+};
+function instant(t) {
+  const reply = (text) => { log(text); say(text); return true; };
+  if (/কথা বলো$/.test(t.trim())) { muted = false; return reply("জি, আবার বলছি।"); }
+  if (/চুপ/.test(t)) { muted = true; bridge?.quiet(false); log("চুপ করলাম। \"কথা বলো\" বললে আবার বলব।"); return true; }
+  if (/বন্ধ হ(য়ে|ও)/.test(t)) { bridge?.quiet(true); log("ভয়েস বন্ধ।"); return true; }
+  const find = t.match(/^(?:(.+?)\s*(?:এ|তে|-এ)\s+)?(.+?)\s*(?:লিখে\s*)?(?:সার্চ|খুঁজ)\s*(?:দাও|দে|করো|কর|ো)?$/);
+  if (find) {
+    const where = find[1] || "", q = encodeURIComponent(find[2]);
+    const url = /ইউটিউব|youtube|ভিডিও/i.test(where + find[2]) ? `https://www.youtube.com/results?search_query=${q}`
+      : /ফেসবুক|facebook/i.test(where) ? `https://www.facebook.com/search/top?q=${q}`
+      : /প্লে স্টোর|play/i.test(where) ? `https://play.google.com/store/search?q=${q}`
+      : /ছবি|ফটো/.test(where + find[2]) ? `https://www.google.com/search?tbm=isch&q=${q}`
+      : `https://www.google.com/search?q=${q}`;
+    bridge?.openUrl(url);
+    return reply("খুঁজে দিচ্ছি।");
+  }
+  if (/কে (তৈরি|বানি)/.test(t)) return reply("আমাকে তৈরি করেছেন md shovo Prodhan।");
+  if (/নোটিফিকেশন|নতুন খবর কি/.test(t)) return reply(bridge?.getNotifications() || "নতুন কোনো নোটিফিকেশন পাইনি।");
+  return false;
+}
+const SKILLS = ["অ্যাপ খোলা", "ক্লিক, স্ক্রল ও টাইপ", "হোম ও ব্যাক", "কল দেওয়া ও ধরা", "নোটিফিকেশন বলা", "ব্যাটারি ঘোষণা",
+  "কথা মনে রাখা", "ভিডিও ট্রিম, লেখা ও মিউজিক", "রিল বানানো", "YouTube ও Facebook আপলোড", "সময় ধরে YouTube পোস্ট",
+  "SEO ও অ্যানালিটিক্স", "ছবি দেখে বলা (Gemini)", "দৈনিক রিমাইন্ডার", "ভাসমান বাটন"];
+$("skills").innerHTML = SKILLS.map((name) => `<li>${name}</li>`).join("");
+const applyCss = () => { $("userCss").textContent = $("css").value; };
+$("css").addEventListener("input", applyCss);
+applyCss();
+$("cssReset").onclick = () => { $("css").value = ""; localStorage.removeItem("set_css"); applyCss(); };
+$("ttsBtn").onclick = () => bridge?.openScreen("com.android.settings.TTS_SETTINGS");
+$("batteryBtn").onclick = () => bridge?.openScreen("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS");
+$("memoryBtn").onclick = () => log(Object.values(state.memory.learned).join("\n") || "কিছু মনে রাখা নেই।");
+$("forgetBtn").onclick = () => { state.memory.learned = {}; localStorage.removeItem("learned"); log("সব ভুলে গেছি।"); };
+
+const ENDPOINTS = {
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  openai: "https://api.openai.com/v1/chat/completions",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  mistral: "https://api.mistral.ai/v1/chat/completions",
+  deepseek: "https://api.deepseek.com/chat/completions",
+  together: "https://api.together.xyz/v1/chat/completions"
+};
+$("providerSelect").addEventListener("change", () => {
+  const p = $("providerSelect").value;
+  $("apiKeyInput").value = localStorage.getItem("key_" + p) || "";
+  $("modelInput").value = localStorage.getItem("model_" + p) || $("modelInput").value || "";
+  localStorage.setItem("set_apiKeyInput", $("apiKeyInput").value);
+  localStorage.setItem("set_modelInput", $("modelInput").value);
+  $("keyState").textContent = "⚪ পরীক্ষা হয়নি";
+});
+$("addKey").onclick = async () => {
+  const p = $("providerSelect").value;
+  if (!$("apiKeyInput").value.trim()) return ($("keyState").textContent = "🔴 আগে key দিন");
+  localStorage.setItem("key_" + p, $("apiKeyInput").value.trim());
+  localStorage.setItem("model_" + p, $("modelInput").value.trim());
+  $("keyState").textContent = "⏳ পরীক্ষা চলছে…";
+  try {
+    await askBrain("Reply with a short greeting and no steps.");
+    $("keyState").textContent = "🟢 যোগ হয়েছে, API কাজ করছে";
+  } catch (err) {
+    $("keyState").textContent = "🔴 কাজ করেনি: " + err.message;
+  }
+};
