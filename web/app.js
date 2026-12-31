@@ -445,7 +445,7 @@ const [, studio, mission] = document.querySelectorAll("details");
 page("AI ও API", items("providerSelect", "modelInput", "apiKeyInput", "baseUrl", "loadModels", "smallSelect", "bigSelect", "addKey", "keyState"));
 const next = make("button", { textContent: "পরের কণ্ঠ শুনুন" });
 next.onclick = () => { bridge?.nextVoice(); say(lang === "bn-BD" ? "এই কণ্ঠটি কেমন লাগছে?" : "Hello, I am Maya. 1, 2, 3."); };
-page("ভয়েস", [next, ...items("pitch", "rate", "offline", "ttsBtn")]);
+page("ভয়েস", [next, ...items("pitch", "rate","style","offline", "ttsBtn")]);
 page("ভাষা / Language", Object.entries(LANGS).map(([tag, [name]]) => {
   const b = make("button", { textContent: (tag === lang ? "✓ " : "") + name });
   b.onclick = () => { localStorage.setItem("lang", tag); bridge?.setLanguage(tag); location.reload(); };
