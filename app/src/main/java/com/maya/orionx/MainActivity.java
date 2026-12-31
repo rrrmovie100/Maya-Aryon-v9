@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
                     if (n == null) { call("onStatus", "নম্বর পাওয়া যায়নি"); return false; }
                     step.put("number", n).put("text", step.optString("text") + " " + n);
                 }
-                if (!step.optString("action").matches("open_app|type|scroll|back|home|answer")) {
+                if (!step.optString("action").matches("open_app|type|scroll|scroll_up|back|home|answer")) {
                     OverlayService os = OverlayService.getInstance();
                     if (os != null) os.showConfirmation(step);
                     return false;
@@ -330,6 +330,76 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> acc.execute(step));
                 return true;
             } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public void downloadModel(String url, double size, String sha) {
+            if (locked()) return;
+            Uri uri = Uri.parse(url);
+            String name = uri.getLastPathSegment();
+            if (!url.startsWith("https://huggingface.co/") || name == null || !name.endsWith(".gguf")) return;
+            java.io.File dir = getExternalFilesDir("models");
+            if (dir == null || dir.getUsableSpace() < size * 1.5) { notice("যথেষ্ট খালি জায়গা নেই।"); return; }
+            if (new java.io.File(dir, name).exists()) { notice("ফাইলটি আগে থেকেই আছে বা নামছে।"); return; }
+            runOnUiThread(() -> new android.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Wi-Fi দিয়ে ডাউনলোড করব?").setMessage(name + " (" + Math.round(size / 1e6) + " MB)")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("হ্যাঁ", (d, w) -> {
+                        getSystemService(android.app.DownloadManager.class).enqueue(new android.app.DownloadManager.Request(uri)
+                                .setTitle(name).setAllowedOverMetered(false)
+                                .setDestinationInExternalFilesDir(MainActivity.this, "models", name));
+                        getSharedPreferences("maya", 0).edit().putString("sha_" + name, sha).apply();
+                        call("onStatus", "ডাউনলোড সারিতে: " + name);
+                    }).show());
+        }
+        @JavascriptInterface public String modelStatus() {
+            StringBuilder out = new StringBuilder();
+            try (android.database.Cursor c = getSystemService(android.app.DownloadManager.class).query(new android.app.DownloadManager.Query())) {
+                while (c != null && c.moveToNext()) {
+                    long done = c.getLong(c.getColumnIndexOrThrow("bytes_so_far")), total = c.getLong(c.getColumnIndexOrThrow("total_size"));
+                    int s = c.getInt(c.getColumnIndexOrThrow("status"));
+                    out.append(c.getString(c.getColumnIndexOrThrow("title"))).append(": ")
+                       .append(s == 8 ? "সম্পন্ন" : s == 16 ? "ব্যর্থ" : s == 4 ? "থেমে আছে" : "চলছে")
+                       .append(total > 0 ? " " + done * 100 / total + "%" : "").append('\n');
+                }
+            }
+            return out.length() == 0 ? "কোনো ডাউনলোড নেই" : out.toString();
+        }
+        @JavascriptInterface public void verifyModels() {
+            background(() -> {
+                java.io.File[] files = getExternalFilesDir("models").listFiles();
+                StringBuilder out = new StringBuilder("যাচাই:");
+                for (java.io.File f : files == null ? new java.io.File[0] : files) {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                        byte[] buf = new byte[1 << 16];
+                        for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+                    }
+                    boolean ok = String.format("%064x", new java.math.BigInteger(1, md.digest()))
+                            .equals(getSharedPreferences("maya", 0).getString("sha_" + f.getName(), ""));
+                    out.append('\n').append(f.getName()).append(ok ? " ✓" : " ✗ মেলেনি বা অসম্পূর্ণ");
+                }
+                return out.toString();
+            });
+        }
+        @JavascriptInterface public String saveFile(String name, String content) {
+            if (locked() || !name.matches("[A-Za-z0-9_-]+\\.html")) return "";
+            try {
+                byte[] data = content.getBytes("UTF-8");
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put("_display_name", name);
+                    v.put("mime_type", "text/html");
+                    Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(data); }
+                    return "সেভ হয়েছে: Download/" + name;
+                }
+                java.io.File file = new java.io.File(getExternalFilesDir(null), name);
+                try (java.io.OutputStream out = new java.io.FileOutputStream(file)) { out.write(data); }
+                return "সেভ হয়েছে: " + file.getPath();
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public int confirmByVoice(boolean yes) {
+            OverlayService os = OverlayService.getInstance();
+            return os == null ? 0 : os.answer(yes);
         }
         @JavascriptInterface public String getMemory() {
             try (Scanner s = new Scanner(getAssets().open("memory.json"), "UTF-8")) {
