@@ -73,6 +73,19 @@ public class OverlayService extends Service {
 
     void setState(String s) { main.post(() -> bubble.setAlpha("idle".equals(s) ? 0.85f : 1f)); }
 
+    private volatile AlertDialog asking;
+    private volatile String askingText;
+
+    // 0: nothing pending, 1: answered, 2: too risky for voice, needs a touch.
+    int answer(boolean yes) {
+        AlertDialog d = asking;
+        if (d == null) return 0;
+        if (yes && askingText.matches("(?is).*(pay|send|delete|remove|buy|order|allow|install|transfer|password|পাঠা|পেমেন্ট|মুছ|ডিলিট|কিন|অনুমতি|পাসওয়ার্ড).*")) return 2;
+        asking = null;
+        main.post(() -> d.getButton(yes ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE).performClick());
+        return 1;
+    }
+
     void showConfirmation(JSONObject step) {
         main.post(() -> {
             AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -90,6 +103,9 @@ public class OverlayService extends Service {
                     })
                     .create();
             d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+            d.setOnDismissListener(x -> { if (asking == d) asking = null; });
+            askingText = step.optString("text");
+            asking = d;
             d.show();
         });
     }

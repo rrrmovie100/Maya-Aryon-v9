@@ -67,12 +67,13 @@ public class MayaAccessibilityService extends AccessibilityService {
             if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } else if (action.equals("back")) performGlobalAction(GLOBAL_ACTION_BACK);
         else if (action.equals("home")) performGlobalAction(GLOBAL_ACTION_HOME);
-        else if (action.equals("scroll")) scroll(root);
+        else if (action.equals("scroll")) scroll(root, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+        else if (action.equals("scroll_up")) scroll(root, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         else if (action.equals("type") && root != null) {
             AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
             Bundle args = new Bundle();
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-            if (field != null) field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            if (field != null && !field.isPassword()) field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
         } else if (action.equals("click_text") && root != null && !text.isEmpty()) {
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(text)) {
                 while (n != null && !n.isClickable()) n = n.getParent();
@@ -107,10 +108,10 @@ public class MayaAccessibilityService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out);
     }
 
-    private boolean scroll(AccessibilityNodeInfo n) {
+    private boolean scroll(AccessibilityNodeInfo n, int direction) {
         if (n == null) return false;
-        if (n.isScrollable()) return n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-        for (int i = 0; i < n.getChildCount(); i++) if (scroll(n.getChild(i))) return true;
+        if (n.isScrollable()) return n.performAction(direction);
+        for (int i = 0; i < n.getChildCount(); i++) if (scroll(n.getChild(i), direction)) return true;
         return false;
     }
 }

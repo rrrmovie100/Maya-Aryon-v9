@@ -15,10 +15,24 @@ public class VoiceLoopService extends Service implements RecognitionListener {
     private boolean ready, awake; private long until; private boolean loop;
     private final Handler main = new Handler(Looper.getMainLooper());
     private String pending;
+    private boolean live; // already listening while speaking
+
+    // Voice barge-in needs a headset, otherwise the mic hears Maya herself.
+    private boolean headset() {
+        for (android.media.AudioDeviceInfo d : getSystemService(android.media.AudioManager.class)
+                .getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+            int t = d.getType();
+            if (t == 3 || t == 4 || t == 8 || t == 22) return true;
+        }
+        return false;
+    }
+    private PowerManager.WakeLock wake;
 
     @Override
     public void onCreate() {
         running = true;
+        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "maya:voice");
+        wake.setReferenceCounted(false);
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel("voice", "Maya Voice", NotificationManager.IMPORTANCE_LOW));
         startForeground(1, new Notification.Builder(this, "voice").setContentTitle("Maya Orion-X Voice")
@@ -32,8 +46,10 @@ public class VoiceLoopService extends Service implements RecognitionListener {
             ready = true;
             tts.setPitch(1.2f);
             tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
-                public void onStart(String id) { }
-                public void onDone(String id) { again(); }
+                public void onStart(String id) {
+                    if (!live && loop && headset()) { live = true; main.post(VoiceLoopService.this::listen); }
+                }
+                public void onDone(String id) { if ("maya".equals(id) && !live) again(); }
                 public void onError(String id) { again(); }
             });
             if (pending != null) say(pending);
@@ -56,11 +72,16 @@ public class VoiceLoopService extends Service implements RecognitionListener {
                 for (android.speech.tts.Voice x : tts.getVoices())
                     if (x.getName().equals(names.get(pick % names.size()))) tts.setVoice(x);
         } catch (Exception ignored) { }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "maya"); }
+        live = false;
+        // Queue by sentence; only the last one (id "maya") restarts listening.
+        String[] parts = text.split("(?<=[।?!\\n])|(?<=\\. )");
+        for (int n = 0; n < parts.length; n++)
+            tts.speak(parts[n], n == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, n == parts.length - 1 ? "maya" : "part"); }
 
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
         if (i == null) return START_NOT_STICKY;
+        wake.acquire(30 * 60 * 1000L); // renewed on each command, so it cannot drain forever
         if ("STOP".equals(i.getAction())) stopSelf();
         else if ("SPEAK".equals(i.getAction())) {
             String text = i.getStringExtra("text");
@@ -68,6 +89,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
             if (recognizer != null) recognizer.cancel();
             if (ready) say(text); else pending = text;
         } else {
+            if (ready) tts.stop(); // tap to interrupt
             awake = true; until = System.currentTimeMillis() + 60000;
             loop = true; listen();
         }
@@ -109,7 +131,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
         if (e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) again();
     }
     public void onReadyForSpeech(Bundle b) { }
-    public void onBeginningOfSpeech() { }
+    public void onBeginningOfSpeech() { if (live && tts.isSpeaking()) tts.stop(); }
     public void onRmsChanged(float f) { }
     public void onBufferReceived(byte[] b) { }
     public void onEndOfSpeech() { }
@@ -119,6 +141,7 @@ public class VoiceLoopService extends Service implements RecognitionListener {
     @Override
     public void onDestroy() {
         running = false;
+        if (wake.isHeld()) wake.release();
         main.removeCallbacksAndMessages(null);
         if (recognizer != null) recognizer.destroy();
         tts.shutdown();
